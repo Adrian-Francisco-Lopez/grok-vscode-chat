@@ -24,6 +24,15 @@
 - Schema-constrained decisions can take longer than streamed Ask replies.
 - Confirm VS Code shows tool approvals — that is expected and correct.
 - If you hit a configured turn cap, set `grokChat.agentDecisionMaxTurns` to `0` (unlimited) or a higher value.
+- Each tool batch is one step in the same request. VS Code executes it and automatically asks the model for the next step; version 1.0.0 also repairs obvious progress-only responses that would otherwise end the loop.
+- The extension does not insert permanent `Thinking...` chat messages. While a structured decision is pending, use VS Code’s existing request spinner and **Grok Chat: Show Logs** for diagnostics.
+
+## Tool card jumps, does not expand, or shows an oversized image
+
+- Tool cards, terminal expanders, image previews, avatars, and **Save** buttons are rendered by VS Code / Copilot Chat, not by this language-model provider.
+- A terminal or image-aware tool result can legitimately contain an image part; Copilot may render that image at preview size with a **Save** action. It is not the Grok model avatar.
+- Reload the VS Code window and retry in a fresh chat if a long conversation’s tool-card anchor jumps to the wrong location or no longer expands.
+- If reproducible with a first-party Copilot model in the same VS Code build, report it to VS Code/Copilot. Include the VS Code and Copilot versions plus a sanitized screenshot, but no private terminal output.
 
 ## Ask mode streams nothing
 

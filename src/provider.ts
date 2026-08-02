@@ -296,6 +296,50 @@ function toolBridgeSchema(
   };
 }
 
+function requiredToolBridgeSchema(
+  tools: readonly vscode.LanguageModelChatTool[],
+): object {
+  return {
+    type: "object",
+    properties: {
+      kind: { type: "string", enum: ["tool_calls"] },
+      text: { type: "string", enum: [""] },
+      toolCalls: {
+        type: "array",
+        minItems: 1,
+        maxItems: Math.min(8, tools.length),
+        items: {
+          type: "object",
+          properties: {
+            name: { type: "string", enum: tools.map((tool) => tool.name) },
+            arguments: { type: "object" },
+          },
+          required: ["name", "arguments"],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ["kind", "text", "toolCalls"],
+    additionalProperties: false,
+  };
+}
+
+/** Detect text that describes future work but would terminate VS Code's loop. */
+export function isInterimStatusText(text: string): boolean {
+  const normalized = text.trim();
+  if (!normalized) {
+    return false;
+  }
+  return [
+    /\bcontinuing(?:\s+(?:now|next))?\b/i,
+    /\bproceeding(?:\s+(?:now|next|with|to))?\b/i,
+    /\bimplementing\b[^.\n]{0,120}\bnext\b/i,
+    /\b(?:I|we)(?:'ll| will)\s+(?:continue|proceed)\b/i,
+    /\bwithout\s+(?:pausing|stopping)\b/i,
+    /\bthen\s+(?:continuing|(?:I|we)(?:'ll| will))\b/i,
+  ].some((pattern) => pattern.test(normalized));
+}
+
 export function toolAwarePrompt(
   messages: ReadonlyArray<vscode.LanguageModelChatRequestMessage>,
   tools: readonly vscode.LanguageModelChatTool[],
@@ -312,12 +356,14 @@ export function toolAwarePrompt(
     "VS Code owns the tool loop. You must never execute tools yourself.",
     "Never call or refer to Grok CLI tools, plan mode, permissions, subagents, or the CLI ask_user_question channel.",
     "If clarification is genuinely required and vscode_askQuestions (or another VS Code question/input tool) is advertised below, call it by its exact name. If no such tool is available, ask one concise question as kind=text. Never claim that a question channel is closed.",
+    "A VS Code tool batch is one step of the same task. After VS Code executes it, you will be called again with the results automatically.",
+    "If the user's task is unfinished, you MUST return kind=tool_calls with at least one useful next action. Never return a progress-only kind=text response saying that you are continuing, proceeding, implementing, or starting the next step.",
     "Choose the next response from the conversation and available tools below.",
     required
       ? "Tool mode is REQUIRED: return one or more valid tool calls."
       : "Tool mode is AUTO: call tools when needed; otherwise return a final text answer.",
-    "For kind=tool_calls, put any short preamble in text and return the exact tool name and a JSON object matching its input schema.",
-    "For kind=text, return the answer in text and an empty toolCalls array.",
+    "For kind=tool_calls, text MUST be empty; return the exact tool name and a JSON object matching its input schema. VS Code renders the active tool work.",
+    "For kind=text, return a final answer or a blocking text question and an empty toolCalls array. This ends the current Agent loop, so use it only when the task is complete or cannot continue without the user.",
     "Do not invent tool results. Tool results already obtained appear in the conversation with their call IDs.",
     "",
     "Available VS Code tools (JSON):",
@@ -407,9 +453,14 @@ export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
     }
 
     if (options.tools && options.tools.length > 0) {
-      const result = await runStructuredCompletion({
+      const agentPrompt = toolAwarePrompt(
+        messages,
+        options.tools,
+        options.toolMode,
+      );
+      let result = await runStructuredCompletion({
         modelId: model.id,
-        prompt: toolAwarePrompt(messages, options.tools, options.toolMode),
+        prompt: agentPrompt,
         images,
         reasoningEffort,
         schema: toolBridgeSchema(options.tools),
@@ -428,9 +479,50 @@ export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
       }
 
       const availableTools = new Set(options.tools.map((tool) => tool.name));
-      const calls = result.output.toolCalls.filter((call) =>
+      let calls = result.output.toolCalls.filter((call) =>
         availableTools.has(call.name),
       );
+
+      if (
+        calls.length === 0 &&
+        isInterimStatusText(result.output.text) &&
+        !token.isCancellationRequested
+      ) {
+        this.output.appendLine(
+          "Agent bridge: repairing a progress-only response so the VS Code tool loop continues",
+        );
+        result = await runStructuredCompletion({
+          modelId: model.id,
+          prompt:
+            agentPrompt +
+            "\n\nCORRECTION: Your previous candidate was only a progress update and would stop the unfinished task. Return the next useful VS Code tool call now, with empty text.",
+          images,
+          reasoningEffort,
+          schema: requiredToolBridgeSchema(options.tools),
+          token,
+        });
+        if (token.isCancellationRequested) {
+          return;
+        }
+        if (result.error) {
+          this.output.appendLine(
+            `Agent bridge continuation repair error: ${result.error}`,
+          );
+          throw new Error(`Grok Agent bridge: ${result.error}`);
+        }
+        if (!isToolBridgeOutput(result.output)) {
+          this.output.appendLine(
+            "Agent bridge continuation repair error: invalid response shape",
+          );
+          throw new Error(
+            "Grok Agent bridge continuation repair returned an invalid response shape.",
+          );
+        }
+        calls = result.output.toolCalls.filter((call) =>
+          availableTools.has(call.name),
+        );
+      }
+
       if (
         options.toolMode === vscode.LanguageModelChatToolMode.Required &&
         calls.length === 0
@@ -441,27 +533,34 @@ export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
       this.output.appendLine(
         `Agent bridge response: kind=${result.output.kind}, toolCalls=${calls.map((call) => call.name).join(",") || "none"}`,
       );
+      if (calls.length > 0) {
+        if (result.output.kind !== "tool_calls" || result.output.text.trim()) {
+          this.output.appendLine(
+            "Agent bridge: normalized mixed text/tool output to tool calls only",
+          );
+        }
+        for (const call of calls) {
+          const input =
+            call.arguments &&
+            typeof call.arguments === "object" &&
+            !Array.isArray(call.arguments)
+              ? call.arguments
+              : {};
+          progress.report(
+            new vscode.LanguageModelToolCallPart(
+              `grok-${randomUUID()}`,
+              call.name,
+              input,
+            ),
+          );
+        }
+        return;
+      }
       if (result.output.text.trim()) {
         progress.report(
           new vscode.LanguageModelTextPart(result.output.text.trim()),
         );
-      }
-      for (const call of calls) {
-        const input =
-          call.arguments &&
-          typeof call.arguments === "object" &&
-          !Array.isArray(call.arguments)
-            ? call.arguments
-            : {};
-        progress.report(
-          new vscode.LanguageModelToolCallPart(
-            `grok-${randomUUID()}`,
-            call.name,
-            input,
-          ),
-        );
-      }
-      if (calls.length === 0 && !result.output.text.trim()) {
+      } else {
         this.output.appendLine("Agent bridge error: empty response");
         throw new Error("Grok Agent bridge returned neither text nor a tool call.");
       }

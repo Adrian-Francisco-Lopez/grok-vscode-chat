@@ -4,7 +4,7 @@
 
 | Version | Supported |
 | --- | --- |
-| `1.0.x` (Marketplace stable, when published) | Yes |
+| `1.0.x` (Marketplace stable) | Yes |
 | `0.3.x` public prereleases | Best-effort until `1.0.0` |
 | Local `0.2.x` pre-publication builds | Security fixes only if still widely used |
 | Older local VSIX builds | No |

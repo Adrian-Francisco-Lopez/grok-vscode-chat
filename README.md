@@ -29,7 +29,7 @@ Use your **Grok CLI subscription** (SuperGrok / X Premium+) as a selectable mode
 | Platform | Status |
 | --- | --- |
 | **macOS** | Maintainer-tested |
-| **Windows** | Maintainer-tested after the owner Windows gate (see [docs/WINDOWS_TEST_CHECKLIST.md](docs/WINDOWS_TEST_CHECKLIST.md)) |
+| **Windows** | Path discovery and process args unit-tested; no maintainer Windows desktop for this release (community reports welcome — see [docs/WINDOWS_TEST_CHECKLIST.md](docs/WINDOWS_TEST_CHECKLIST.md)) |
 | **Linux** | Best-effort / community-supported — PRs welcome |
 | **VS Code for the Web** | Unsupported (cannot spawn a local CLI) |
 | **Remote SSH / Codespaces** | Unsupported until explicitly verified; the extension spawns a **local** Grok CLI |
@@ -147,6 +147,8 @@ See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 ## Known limitations
 
 - Agent tool-selection steps are schema-constrained and can take longer than streamed Ask replies
+- VS Code owns the multi-step tool loop. Tool-call steps intentionally contain no permanent `Thinking...` text; the request spinner indicates work while Grok chooses the next action.
+- Terminal-card expanders and image/tool-result previews (including **Save** buttons) are rendered by VS Code/Copilot Chat and can exhibit workbench UI issues in very long chats.
 - Token counts are estimates (~4 characters/token + fixed image estimate)
 - First reply may wait while the CLI process starts
 - Multi-turn context is flattened into a headless prompt for `grok -p`

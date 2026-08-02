@@ -7,6 +7,7 @@ docs/**
 .github/**
 node_modules/**
 assets/source/**
+assets/screenshots/**
 .gitignore
 .gitattributes
 .editorconfig
@@ -19,6 +20,7 @@ tsconfig.json
 !CHANGELOG.md
 !LICENSE
 *.vsix
+SHA256SUMS.txt
 PUBLIC_RELEASE_IMPLEMENTATION_PLAN.md
 CONTRIBUTING.md
 SECURITY.md

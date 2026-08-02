@@ -1,8 +1,8 @@
 # Grok CLI Chat for VS Code — Public Release Implementation Plan
 
-Status: public-release implementation not started; local `0.2.4` pre-release hardening complete  
+Status: GitHub `v0.3.0` prerelease published; local `0.3.1` Agent-continuation patch candidate under owner testing  
 Plan date: 2026-08-02  
-Current local version: `0.2.4` (pre-release hardening candidate)  
+Current local version: `0.3.1` (unpublished patch candidate)  
 Current source: the repository directory containing this plan  
 Recommended GitHub repository: `Adrian-Francisco-Lopez/grok-vscode-chat`  
 Target distribution: GitHub source + GitHub Releases + Visual Studio Marketplace  
@@ -876,7 +876,7 @@ Fill this before creating permanent public identities.
 - Public display name: `Grok Subscription in Copilot Chat VS Code` (approved)
 - Public author/copyright identity: `Adrian Francisco López` (approved)
 - License: `MIT`
-- Maintainer-tested OS: `macOS, Windows after gate`
+- Maintainer-tested OS: `macOS; Windows unit-tested only (no owner desktop for 1.0.0)`
 - Community-supported OS: `Linux`
 - First public prerelease: `0.3.0`
 - First stable Marketplace release: `1.0.0`
@@ -898,6 +898,8 @@ Add one entry per working session or milestone. Do not write secrets here.
 | 2026-08-01 | Native reasoning selector | Added Copilot Chat's per-model Thinking Effort schema and forwarded its request-specific Low/Medium/High value to Grok in `0.2.3`; installed for owner testing | 8/8 tests pass, including native schema/default and request propagation; packaged-content privacy scan passes; VSIX SHA-256 `b68dd1d86111dbfe7c639f6e94373a142f8cd6fb8c97b9aca41bc169c2619471` |
 | 2026-08-02 | Milestone A–G local | Identity locked (display name approved); LICENSE author; CLI discovery + ProcessExecution sign-in; public docs; CI/release workflows; original icon; package publisher adrian-francisco-lopez; 15/15 tests; package verify OK; old local VSIX cleaned (0.2.4 kept + external backup) | 0.2.4 VSIX SHA-256 `34c67d6f852a7d25687de006f760ae97f40d51a4ff252c520c17148b229d6e83` |
 | 2026-08-02 | Milestones H–I | Public repo created; CI green on main; v0.3.0 prerelease published by release workflow; clean checksum verified | https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat · release https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat/releases/tag/v0.3.0 · CI VSIX SHA-256 `a422c26ed9e03dd8a3de2a23cd79416d314c3323b3ddaded0fdf01a1fd67da18` |
+| 2026-08-02 | Milestone L 1.0.0 | Folded 0.3.1 Agent loop fixes into stable 1.0.0; Windows desktop gate waived (no PC); package+verify OK; Marketplace manual upload by owner | local VSIX SHA-256 `adb438849660d67d0028627a637f4d20c94e7a41ee60f2f3591a78da396b8edd` (prefer GitHub Release asset after tag CI) |
+| 2026-08-02 | Local 0.3.1 continuation/UI audit | Added one automatic repair for progress-only Agent responses; suppressed text preambles on tool-call steps; documented that terminal expanders and image previews are VS Code-owned UI; excluded release checksums from the VSIX payload | 18/18 tests and typecheck pass; ten-file package verification passes; local VSIX SHA-256 `91cfd52ec99061386bddaba26c295366421bdc6d76e7b67d24a7300639eaf8b5` |
 | 2026-08-02 | Headless tool isolation | Fixed Grok's terminal-only `ask_user_question` closed-channel failure; routed clarification to Copilot Chat's verified `vscode_askQuestions` tool or text; made CLI tool isolation unconditional and added a final empty-by-intersection allowlist that blocks configured MCP and future CLI tools | 11/11 tests pass; eight-file packaged-content privacy scan passes; VSIX SHA-256 `34c67d6f852a7d25687de006f760ae97f40d51a4ff252c520c17148b229d6e83` |
 
 ---

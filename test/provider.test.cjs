@@ -59,6 +59,7 @@ Module._load = function mockVscode(request, parent, isMain) {
 const cli = require("../out/cli.js");
 const {
   GrokCliChatProvider,
+  isInterimStatusText,
   messageImages,
   messagesToPrompt,
   toolAwarePrompt,
@@ -302,6 +303,146 @@ test("routes clarification through VS Code instead of Grok's headless question c
   assert.match(prompt, /another VS Code question\/input tool/);
   assert.match(prompt, /vscode_askQuestions/);
   assert.match(prompt, /Never claim that a question channel is closed/);
+  assert.match(prompt, /tool batch is one step of the same task/);
+  assert.match(prompt, /progress-only kind=text response/);
+  assert.match(prompt, /text MUST be empty/);
+});
+
+test("recognizes progress-only text that would prematurely end Agent mode", () => {
+  assert.equal(
+    isInterimStatusText(
+      "15/15 tests pass. Continuing with public docs and package metadata.",
+    ),
+    true,
+  );
+  assert.equal(
+    isInterimStatusText(
+      "Implementing Milestone A-C next: identity files and repository hygiene.",
+    ),
+    true,
+  );
+  assert.equal(
+    isInterimStatusText("All requested work is complete. Here is the summary."),
+    false,
+  );
+  assert.equal(
+    isInterimStatusText("Next steps for you: run the Windows checklist."),
+    false,
+  );
+});
+
+test("repairs a progress-only response into a continuing VS Code tool call", async () => {
+  cli.isLoggedIn = () => true;
+  const completionOptions = [];
+  cli.runStructuredCompletion = async (options) => {
+    completionOptions.push(options);
+    if (completionOptions.length === 1) {
+      return {
+        output: {
+          kind: "text",
+          text: "Tests pass. Continuing with the next implementation step.",
+          toolCalls: [],
+        },
+      };
+    }
+    return {
+      output: {
+        kind: "tool_calls",
+        text: "",
+        toolCalls: [
+          {
+            name: "vscode_edit_file",
+            arguments: { path: "src/main.ts" },
+          },
+        ],
+      },
+    };
+  };
+
+  const log = [];
+  const parts = [];
+  const provider = new GrokCliChatProvider({
+    appendLine: (line) => log.push(line),
+  });
+  await provider.provideLanguageModelChatResponse(
+    { id: "grok-4.5" },
+    [
+      {
+        role: vscode.LanguageModelChatMessageRole.User,
+        content: [new LanguageModelTextPart("Finish the implementation.")],
+      },
+    ],
+    {
+      tools: [
+        {
+          name: "vscode_edit_file",
+          description: "Edit a file.",
+          inputSchema: { type: "object" },
+        },
+      ],
+      toolMode: vscode.LanguageModelChatToolMode.Auto,
+    },
+    { report: (part) => parts.push(part) },
+    { isCancellationRequested: false },
+  );
+
+  assert.equal(completionOptions.length, 2);
+  assert.match(completionOptions[1].prompt, /CORRECTION/);
+  assert.deepEqual(completionOptions[1].schema.properties.kind.enum, [
+    "tool_calls",
+  ]);
+  assert.equal(completionOptions[1].schema.properties.toolCalls.minItems, 1);
+  assert.equal(parts.length, 1);
+  assert.ok(parts[0] instanceof LanguageModelToolCallPart);
+  assert.equal(parts[0].name, "vscode_edit_file");
+  assert.ok(log.some((line) => line.includes("progress-only response")));
+});
+
+test("suppresses model preambles when a response also contains tool calls", async () => {
+  cli.isLoggedIn = () => true;
+  cli.runStructuredCompletion = async () => ({
+    output: {
+      kind: "text",
+      text: "I am continuing with the edit now.",
+      toolCalls: [
+        {
+          name: "vscode_edit_file",
+          arguments: { path: "src/main.ts" },
+        },
+      ],
+    },
+  });
+
+  const log = [];
+  const parts = [];
+  const provider = new GrokCliChatProvider({
+    appendLine: (line) => log.push(line),
+  });
+  await provider.provideLanguageModelChatResponse(
+    { id: "grok-4.5" },
+    [
+      {
+        role: vscode.LanguageModelChatMessageRole.User,
+        content: [new LanguageModelTextPart("Make the edit.")],
+      },
+    ],
+    {
+      tools: [
+        {
+          name: "vscode_edit_file",
+          description: "Edit a file.",
+          inputSchema: { type: "object" },
+        },
+      ],
+      toolMode: vscode.LanguageModelChatToolMode.Auto,
+    },
+    { report: (part) => parts.push(part) },
+    { isCancellationRequested: false },
+  );
+
+  assert.equal(parts.length, 1);
+  assert.ok(parts[0] instanceof LanguageModelToolCallPart);
+  assert.ok(log.some((line) => line.includes("normalized mixed text/tool")));
 });
 
 test("reports a structured Grok selection as a VS Code tool call", async () => {
