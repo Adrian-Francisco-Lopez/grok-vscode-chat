@@ -1,6 +1,9 @@
 node_modules/
 out/
 *.vsix
+# Local/release checksum artifacts (live on GitHub Releases, not in source)
+SHA256SUMS.txt
+SHA256SUMS-*.txt
 .DS_Store
 Thumbs.db
 *.log
