@@ -1,0 +1,147 @@
+{
+  "name": "grok-vscode-chat",
+  "displayName": "Grok Subscription in Copilot Chat VS Code",
+  "description": "Use your Grok CLI subscription as a selectable model in VS Code Chat and Agent mode\u2014no xAI API key required.",
+  "version": "0.2.4",
+  "publisher": "adrian-francisco-lopez",
+  "private": true,
+  "engines": {
+    "vscode": "^1.104.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "grok",
+    "xai",
+    "chat",
+    "copilot",
+    "language model",
+    "agent",
+    "subscription",
+    "cli"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languageModelChatProviders": [
+      {
+        "vendor": "grok-cli",
+        "displayName": "Grok (subscription)",
+        "managementCommand": "grokChat.manage"
+      }
+    ],
+    "commands": [
+      {
+        "command": "grokChat.manage",
+        "title": "Grok Chat: Manage / Sign In"
+      },
+      {
+        "command": "grokChat.signIn",
+        "title": "Grok Chat: Sign In (CLI)"
+      },
+      {
+        "command": "grokChat.status",
+        "title": "Grok Chat: Show Status"
+      },
+      {
+        "command": "grokChat.showLogs",
+        "title": "Grok Chat: Show Logs"
+      },
+      {
+        "command": "grokChat.setReasoningEffort",
+        "title": "Grok Chat: Set Reasoning Effort"
+      },
+      {
+        "command": "grokChat.showUsage",
+        "title": "Grok Chat: Open Subscription Usage"
+      }
+    ],
+    "configuration": {
+      "title": "Grok Chat",
+      "properties": {
+        "grokChat.cliPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the grok CLI binary. Leave empty to auto-detect (~/.grok/bin/grok, PATH, or Windows %USERPROFILE%\\.grok\\bin\\grok.exe). Explicit paths are a user-authorized executable override."
+        },
+        "grokChat.defaultModel": {
+          "type": "string",
+          "default": "grok-4.5",
+          "description": "Default Grok model id when the model cache cannot be read."
+        },
+        "grokChat.reasoningEffort": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "auto",
+          "description": "Reasoning effort passed to the Grok CLI. Auto uses the selected model's default."
+        },
+        "grokChat.maxTurns": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000,
+          "multipleOf": 1,
+          "description": "Optional maximum internal CLI turns for Ask mode. Zero leaves the Grok CLI unlimited (recommended)."
+        },
+        "grokChat.agentDecisionMaxTurns": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 1000000,
+          "multipleOf": 1,
+          "description": "Optional maximum internal CLI turns for one Agent-mode text/tool decision. Zero leaves the Grok CLI unlimited (recommended); VS Code still owns the outer tool loop."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "clean": "rm -rf out *.vsix",
+    "compile": "tsc -p ./",
+    "typecheck": "tsc -p ./ --noEmit",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "watch": "tsc -watch -p ./",
+    "package:vsix": "npm run compile && vsce package --no-dependencies",
+    "package": "npm run package:vsix",
+    "verify:package": "node scripts/verify-package.cjs",
+    "lint": "node -e \"console.log('lint: typecheck covers TS')\"",
+    "format:check": "node -e \"console.log('format:check: EditorConfig present')\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/vscode": "^1.104.0",
+    "@vscode/vsce": "^3.9.2",
+    "typescript": "^5.9.2"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Adrian Francisco L\u00f3pez"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat.git"
+  },
+  "homepage": "https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat",
+  "bugs": {
+    "url": "https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat/issues"
+  },
+  "galleryBanner": {
+    "color": "#0B1220",
+    "theme": "dark"
+  },
+  "icon": "assets/icon.png",
+  "pricing": "Free",
+  "extensionKind": [
+    "ui"
+  ]
+}

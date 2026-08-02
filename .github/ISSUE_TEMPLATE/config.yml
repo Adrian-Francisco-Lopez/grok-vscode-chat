@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/Adrian-Francisco-Lopez/grok-vscode-chat/security/advisories/new
+    about: Private vulnerability reporting — see SECURITY.md. Never post auth files or tokens.
+  - name: Official Grok CLI docs
+    url: https://docs.x.ai/build/overview
+    about: Install and CLI reference for the official Grok CLI (upstream).

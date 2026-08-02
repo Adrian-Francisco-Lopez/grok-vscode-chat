@@ -1,0 +1,74 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and verify without creating a GitHub Release"
+        required: true
+        default: "true"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Verify tag matches package.json
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          echo "tag=$TAG package=$PKG"
+          test "$TAG" = "$PKG"
+
+      - name: Test
+        run: npm test
+
+      - name: Package VSIX
+        run: npm run package:vsix
+
+      - name: Verify package
+        run: npm run verify:package
+
+      - name: Checksums
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          VSIX="grok-vscode-chat-${VERSION}.vsix"
+          test -f "$VSIX"
+          shasum -a 256 "$VSIX" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && (github.event_name != 'workflow_dispatch' || github.event.inputs.dry_run != 'true')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '0.3') || contains(github.ref_name, '-') }}
+          files: |
+            *.vsix
+            SHA256SUMS.txt
+          generate_release_notes: true
+          body: |
+            Unofficial community project. Not affiliated with xAI, GitHub, or Microsoft.
+
+            Install the VSIX only after verifying SHA256SUMS.txt.
+            Requires the official Grok CLI and a SuperGrok / X Premium+ login.
+            Never attach auth.json or tokens to issues.
