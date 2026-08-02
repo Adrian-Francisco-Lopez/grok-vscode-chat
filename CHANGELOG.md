@@ -7,11 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-08-02
+
 ### Added
 
+- First public GitHub prerelease candidate
 - Public repository packaging: documentation, CI, Marketplace metadata, cross-platform CLI discovery tests
 - ProcessExecution-based sign-in task (shell-quoting independent)
 - Pure `discoverCliPath` for macOS, Windows, and Linux candidates
+- Original Marketplace icon and package identity (`adrian-francisco-lopez.grok-vscode-chat`)
+- Community docs: ARCHITECTURE, TROUBLESHOOTING, RELEASING, WINDOWS_TEST_CHECKLIST, SECURITY, PRIVACY, SUPPORT, CONTRIBUTING
+
+### Changed
+
+- Display name: **Grok Subscription in Copilot Chat VS Code**
+- Publisher ID set to `adrian-francisco-lopez` (Marketplace portal creation still required by owner)
+- Neutral local cwd for CLI processes; `shell: false` on spawns
+- Missing-auth UX offers Sign In / Show Status / Cancel
+
+### Notes
+
+- Not a Marketplace stable release. Promote to `1.0.0` only after the owner Windows gate on this VSIX.
+- Linux remains community-supported.
 
 ## [0.2.4] - 2026-08-02
 
@@ -52,10 +69,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Local technical baseline: Ask streaming, Agent tool bridge, CLI auth checks, model cache discovery
-
-## [0.3.0] - TBD
-
-Public GitHub prerelease candidate (not Marketplace stable). Promoted after repository polish, CI, and packaging gates.
 
 ## [1.0.0] - TBD
 
