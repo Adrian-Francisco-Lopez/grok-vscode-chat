@@ -129,7 +129,7 @@
     "@types/node": "^22.15.0",
     "@types/vscode": "^1.104.0",
     "@vscode/vsce": "^3.9.2",
-    "typescript": "^5.9.2"
+    "typescript": "^7.0.2"
   },
   "license": "MIT",
   "author": {
