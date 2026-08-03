@@ -24,7 +24,8 @@
 - Schema-constrained decisions can take longer than streamed Ask replies.
 - Confirm VS Code shows tool approvals — that is expected and correct.
 - If you hit a configured turn cap, set `grokChat.agentDecisionMaxTurns` to `0` (unlimited) or a higher value.
-- Each tool batch is one step in the same request. VS Code executes it and automatically asks the model for the next step; version 1.0.0 also repairs obvious progress-only responses that would otherwise end the loop.
+- Each tool batch is one step in the same request. VS Code executes it and automatically asks the model for the next step; version 1.0.1 also repairs terse present-progress responses such as “Fixing both.” that would otherwise end the loop.
+- A **Recovered from a request error** card means Copilot retried a failed provider decision. Version 1.0.1 first retries transient missing/malformed Grok JSON internally (`grokChat.agentStructuredRetries`, default `2`), so this should now appear only after those retries are exhausted or for a non-structural error.
 - The extension does not insert permanent `Thinking...` chat messages. While a structured decision is pending, use VS Code’s existing request spinner and **Grok Chat: Show Logs** for diagnostics.
 
 ## Tool card jumps, does not expand, or shows an oversized image

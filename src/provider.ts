@@ -80,7 +80,7 @@ function toChatInfo(model: GrokModelInfo): vscode.LanguageModelChatInformation {
     id: model.id,
     name: model.name,
     family: "grok",
-    version: "1.0.0",
+    version: "1.0.1",
     maxInputTokens: safeInputTokenLimit(model),
     maxOutputTokens: model.maxOutputTokens,
     tooltip:
@@ -330,14 +330,33 @@ export function isInterimStatusText(text: string): boolean {
   if (!normalized) {
     return false;
   }
-  return [
-    /\bcontinuing(?:\s+(?:now|next))?\b/i,
-    /\bproceeding(?:\s+(?:now|next|with|to))?\b/i,
-    /\bimplementing\b[^.\n]{0,120}\bnext\b/i,
-    /\b(?:I|we)(?:'ll| will)\s+(?:continue|proceed)\b/i,
-    /\bwithout\s+(?:pausing|stopping)\b/i,
-    /\bthen\s+(?:continuing|(?:I|we)(?:'ll| will))\b/i,
-  ].some((pattern) => pattern.test(normalized));
+  if (
+    [
+      /\bcontinuing(?:\s+(?:now|next))?\b/i,
+      /\bproceeding(?:\s+(?:now|next|with|to))?\b/i,
+      /\bimplementing\b[^.\n]{0,120}\bnext\b/i,
+      /\b(?:I|we)(?:'ll| will)\s+(?:continue|proceed)\b/i,
+      /\bwithout\s+(?:pausing|stopping)\b/i,
+      /\bthen\s+(?:continuing|(?:I|we)(?:'ll| will))\b/i,
+    ].some((pattern) => pattern.test(normalized))
+  ) {
+    return true;
+  }
+
+  // Models also emit terse present-progress sentences such as "Fixing both."
+  // These are not final answers, but they otherwise look like ordinary text to
+  // VS Code and end the outer Agent loop. Match an action at a sentence/bullet
+  // boundary while excluding explanatory statements such as "Fixing this
+  // requires a backend change."
+  const activeAction = normalized.match(
+    /(?:^|[.!?:;]\s+|\n+\s*)(?:[-*]\s+)?(?:(?:I(?:['’]m| am)|we(?:['’]re| are))\s+)?(?:now\s+)?(?:fixing|updating|editing|changing|applying|implementing|adding|removing|refactoring|running|testing|checking|verifying|investigating|reviewing|preparing|building|addressing|starting|resuming|making|working\s+on|moving\s+(?:on\s+)?to)\b([^.!?\n]{0,160})(?=[.!?]|$)/i,
+  );
+  if (!activeAction) {
+    return false;
+  }
+  return !/\b(?:requires?|means?|would|could|should|cannot|can't|is|are)\b/i.test(
+    activeAction[1],
+  );
 }
 
 export function toolAwarePrompt(
@@ -358,6 +377,7 @@ export function toolAwarePrompt(
     "If clarification is genuinely required and vscode_askQuestions (or another VS Code question/input tool) is advertised below, call it by its exact name. If no such tool is available, ask one concise question as kind=text. Never claim that a question channel is closed.",
     "A VS Code tool batch is one step of the same task. After VS Code executes it, you will be called again with the results automatically.",
     "If the user's task is unfinished, you MUST return kind=tool_calls with at least one useful next action. Never return a progress-only kind=text response saying that you are continuing, proceeding, implementing, or starting the next step.",
+    "Terse action updates such as 'Fixing both.', 'Updating the files now.', or 'Running tests next.' are unfinished progress, not final answers; perform that action with a VS Code tool call instead.",
     "Choose the next response from the conversation and available tools below.",
     required
       ? "Tool mode is REQUIRED: return one or more valid tool calls."
@@ -394,6 +414,64 @@ function isToolBridgeOutput(value: unknown): value is ToolBridgeOutput {
         !Array.isArray(call.arguments),
     )
   );
+}
+
+function configuredAgentStructuredRetries(): number {
+  const configured = vscode.workspace
+    .getConfiguration("grokChat")
+    .get<number>("agentStructuredRetries", 2);
+  if (typeof configured !== "number" || !Number.isFinite(configured)) {
+    return 2;
+  }
+  return Math.max(0, Math.min(5, Math.round(configured)));
+}
+
+function retryableStructuredFailure(
+  result: Awaited<ReturnType<typeof runStructuredCompletion>>,
+): string | undefined {
+  if (!result.error && !isToolBridgeOutput(result.output)) {
+    return "invalid structured response shape";
+  }
+  if (
+    result.error &&
+    /(?:did not return the requested structured output|invalid JSON|empty structured response)/i.test(
+      result.error,
+    )
+  ) {
+    return "missing or invalid structured output";
+  }
+  return undefined;
+}
+
+async function runAgentStructuredCompletion(
+  options: Parameters<typeof runStructuredCompletion>[0],
+  output: Pick<vscode.OutputChannel, "appendLine">,
+): Promise<Awaited<ReturnType<typeof runStructuredCompletion>>> {
+  const retryCount = configuredAgentStructuredRetries();
+  const maxAttempts = retryCount + 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const result = await runStructuredCompletion({
+      ...options,
+      prompt:
+        attempt === 1
+          ? options.prompt
+          : options.prompt +
+            "\n\nTRANSPORT RETRY: The previous attempt did not produce the required JSON-schema payload. Return only a response satisfying the supplied schema.",
+    });
+    if (options.token.isCancellationRequested) {
+      return result;
+    }
+    const failure = retryableStructuredFailure(result);
+    if (!failure || attempt === maxAttempts) {
+      return result;
+    }
+    output.appendLine(
+      `Agent bridge: transient ${failure}; retrying structured decision (${attempt + 1}/${maxAttempts})`,
+    );
+  }
+
+  throw new Error("Grok Agent bridge exhausted structured retry attempts.");
 }
 
 export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
@@ -458,14 +536,17 @@ export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
         options.tools,
         options.toolMode,
       );
-      let result = await runStructuredCompletion({
-        modelId: model.id,
-        prompt: agentPrompt,
-        images,
-        reasoningEffort,
-        schema: toolBridgeSchema(options.tools),
-        token,
-      });
+      let result = await runAgentStructuredCompletion(
+        {
+          modelId: model.id,
+          prompt: agentPrompt,
+          images,
+          reasoningEffort,
+          schema: toolBridgeSchema(options.tools),
+          token,
+        },
+        this.output,
+      );
       if (token.isCancellationRequested) {
         return;
       }
@@ -491,16 +572,19 @@ export class GrokCliChatProvider implements vscode.LanguageModelChatProvider {
         this.output.appendLine(
           "Agent bridge: repairing a progress-only response so the VS Code tool loop continues",
         );
-        result = await runStructuredCompletion({
-          modelId: model.id,
-          prompt:
-            agentPrompt +
-            "\n\nCORRECTION: Your previous candidate was only a progress update and would stop the unfinished task. Return the next useful VS Code tool call now, with empty text.",
-          images,
-          reasoningEffort,
-          schema: requiredToolBridgeSchema(options.tools),
-          token,
-        });
+        result = await runAgentStructuredCompletion(
+          {
+            modelId: model.id,
+            prompt:
+              agentPrompt +
+              "\n\nCORRECTION: Your previous candidate was only a progress update and would stop the unfinished task. Return the next useful VS Code tool call now, with empty text.",
+            images,
+            reasoningEffort,
+            schema: requiredToolBridgeSchema(options.tools),
+            token,
+          },
+          this.output,
+        );
         if (token.isCancellationRequested) {
           return;
         }

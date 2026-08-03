@@ -127,6 +127,7 @@ npm run package:vsix
 | `grokChat.reasoningEffort` | `auto` | Compatibility fallback; native model control wins when present |
 | `grokChat.maxTurns` | `0` | Optional Ask-mode CLI turn cap; `0` = unlimited (CLI native) |
 | `grokChat.agentDecisionMaxTurns` | `0` | Optional cap for one Agent decision; `0` = unlimited |
+| `grokChat.agentStructuredRetries` | `2` | Retry transient missing/malformed Agent JSON decisions before Copilot sees an error (`0`–`5`) |
 
 ## Security and privacy
 

@@ -322,6 +322,17 @@ test("recognizes progress-only text that would prematurely end Agent mode", () =
     true,
   );
   assert.equal(
+    isInterimStatusText(
+      "Two separate UI bugs: one label is empty and one is stale. Fixing both.",
+    ),
+    true,
+  );
+  assert.equal(isInterimStatusText("I'm updating both files now."), true);
+  assert.equal(
+    isInterimStatusText("Fixing this requires a backend schema change."),
+    false,
+  );
+  assert.equal(
     isInterimStatusText("All requested work is complete. Here is the summary."),
     false,
   );
@@ -329,6 +340,63 @@ test("recognizes progress-only text that would prematurely end Agent mode", () =
     isInterimStatusText("Next steps for you: run the Windows checklist."),
     false,
   );
+});
+
+test("retries transient missing structured output inside the Agent bridge", async () => {
+  cli.isLoggedIn = () => true;
+  let attempts = 0;
+  cli.runStructuredCompletion = async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      return {
+        error: "Grok CLI did not return the requested structured output.",
+      };
+    }
+    return {
+      output: {
+        kind: "tool_calls",
+        text: "",
+        toolCalls: [
+          {
+            name: "vscode_edit_file",
+            arguments: { path: "src/main.ts" },
+          },
+        ],
+      },
+    };
+  };
+
+  const log = [];
+  const parts = [];
+  const provider = new GrokCliChatProvider({
+    appendLine: (line) => log.push(line),
+  });
+  await provider.provideLanguageModelChatResponse(
+    { id: "grok-4.5" },
+    [
+      {
+        role: vscode.LanguageModelChatMessageRole.User,
+        content: [new LanguageModelTextPart("Fix both UI bugs.")],
+      },
+    ],
+    {
+      tools: [
+        {
+          name: "vscode_edit_file",
+          description: "Edit a file.",
+          inputSchema: { type: "object" },
+        },
+      ],
+      toolMode: vscode.LanguageModelChatToolMode.Auto,
+    },
+    { report: (part) => parts.push(part) },
+    { isCancellationRequested: false },
+  );
+
+  assert.equal(attempts, 2);
+  assert.equal(parts.length, 1);
+  assert.ok(parts[0] instanceof LanguageModelToolCallPart);
+  assert.ok(log.some((line) => line.includes("retrying structured decision")));
 });
 
 test("repairs a progress-only response into a continuing VS Code tool call", async () => {

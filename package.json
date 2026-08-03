@@ -2,7 +2,7 @@
   "name": "grok-vscode-chat",
   "displayName": "Grok Subscription in Copilot Chat VS Code",
   "description": "Use your Grok CLI subscription as a selectable model in VS Code Chat and Agent mode\u2014no xAI API key required.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "adrian-francisco-lopez",
   "private": true,
   "engines": {
@@ -100,6 +100,14 @@
           "maximum": 1000000,
           "multipleOf": 1,
           "description": "Optional maximum internal CLI turns for one Agent-mode text/tool decision. Zero leaves the Grok CLI unlimited (recommended); VS Code still owns the outer tool loop."
+        },
+        "grokChat.agentStructuredRetries": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 5,
+          "multipleOf": 1,
+          "description": "Retries transient missing or malformed JSON-schema responses inside the Agent bridge before returning an error to Copilot Chat. Tool execution has not started during these retries."
         }
       }
     }
