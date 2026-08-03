@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-08-03
+
+### Fixed
+
+- Recognize present-progress Agent replies such as “Fixing both.” and repair them into the next VS Code tool call instead of ending the task.
+- Retry transient missing, malformed, or invalid structured-output decisions inside the bridge before exposing an error/recovery card in Copilot Chat.
+
+### Added
+
+- `grokChat.agentStructuredRetries` controls the bounded structured-decision retries (`2` by default, `0` to disable, maximum `5`).
+
 ## [1.0.0] - 2026-08-02
 
 ### Added

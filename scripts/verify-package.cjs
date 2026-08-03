@@ -41,7 +41,7 @@ function main() {
   console.log("Package file list:\n" + list);
 
   const forbiddenPath =
-    /(^|\/)(src|test|scripts|docs|\.github|node_modules|assets\/source)(\/|$)|auth\.json|\.env|\.map$|PUBLIC_RELEASE|SHA256SUMS\.txt$/i;
+    /(^|\/)(src|test|scripts|docs|\.github|node_modules|assets\/source)(\/|$)|auth\.json|\.env|\.map$|PUBLIC_RELEASE|SHA256SUMS[^/]*\.txt$/i;
   for (const line of list.split("\n").map((l) => l.trim()).filter(Boolean)) {
     // vsce ls prints relative packaged paths only
     if (forbiddenPath.test(line)) {
