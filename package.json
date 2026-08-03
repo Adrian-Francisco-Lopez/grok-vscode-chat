@@ -126,7 +126,7 @@
     "format:check": "node -e \"console.log('format:check: EditorConfig present')\""
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@types/node": "^26.1.2",
     "@types/vscode": "^1.104.0",
     "@vscode/vsce": "^3.9.2",
     "typescript": "^5.9.2"
