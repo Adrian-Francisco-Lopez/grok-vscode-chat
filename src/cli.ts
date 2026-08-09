@@ -200,18 +200,18 @@ interface PreparedPrompt {
 }
 
 /**
- * Images must use ACP JSON content blocks. Put those blocks in a private,
- * short-lived prompt file instead of a command-line argument: base64 images
- * routinely exceed Windows' process command-line limit.
+ * The Grok CLI always receives the prompt as ACP JSON content blocks in a
+ * private, short-lived prompt file, never as a command-line argument. An
+ * inline `-p <prompt>` is unsafe on Windows: a full agent transcript (file
+ * contents, search results, terminal output) routinely exceeds the 32,767
+ * character command-line limit, which makes spawn() fail with ENAMETOOLONG.
+ * The prompt file also carries base64 images, which would blow the same
+ * limit on their own.
  */
 function preparePrompt(
   prompt: string,
   images: readonly GrokImageInput[] = [],
 ): PreparedPrompt {
-  if (images.length === 0) {
-    return { args: ["-p", prompt], cleanup: () => undefined };
-  }
-
   const tempDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "grok-vscode-chat-prompt-"),
   );
