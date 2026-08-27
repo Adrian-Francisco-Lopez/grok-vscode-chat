@@ -80,7 +80,7 @@ function toChatInfo(model: GrokModelInfo): vscode.LanguageModelChatInformation {
     id: model.id,
     name: model.name,
     family: "grok",
-    version: "1.0.3",
+    version: "1.0.4",
     maxInputTokens: safeInputTokenLimit(model),
     maxOutputTokens: model.maxOutputTokens,
     tooltip:

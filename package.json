@@ -2,7 +2,7 @@
   "name": "grok-vscode-chat",
   "displayName": "Grok Subscription in Copilot Chat VS Code",
   "description": "Use your Grok CLI subscription as a selectable model in VS Code Chat and Agent mode\u2014no xAI API key required.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "publisher": "adrian-francisco-lopez",
   "private": true,
   "engines": {
