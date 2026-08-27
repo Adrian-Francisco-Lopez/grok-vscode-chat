@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-08-27
+
+### Added
+
+- First-class **Grok 4.6** support (auto-discovered from `~/.grok/models_cache.json`); `xhigh` reasoning effort now advertised when the catalog provides it.
+- Automatic latest-model detection: the extension reads whatever the Grok CLI currently advertises (grok-4.6, future grok-4.7, …), sorts newest-first, and exposes new models without a code update.
+
+### Changed
+
+- `grokChat.defaultModel` fallback defaults to `grok-4.6` (was `grok-4.5`) and is only used when the model cache cannot be read; normally the cache is the source of truth.
+- `grokChat.reasoningEffort` enum now includes `xhigh` (grok-4.6 Extra High) — discovered dynamically from the catalog so future levels appear automatically.
+- Fallback model metadata updated to 500k context / 400k safe input budget with high-default reasoning matching both 4.5 and 4.6 catalog entries.
+
+### Fixed
+
+- `spawn ENAMETOOLONG` on Windows in Agent mode: the Grok CLI previously received the full transcript inline via `-p <prompt>`, which routinely exceeded the 32,767-char Windows command-line limit (prompt + tool results + images). The extension now **always** passes the prompt as ACP JSON content blocks via a private temp `--prompt-file` (already in 1.0.2 on `main`; included here in the packaged VSIX you install).
+
 ## [1.0.1] - 2026-08-03
 
 ### Fixed

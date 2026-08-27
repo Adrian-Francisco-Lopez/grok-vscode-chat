@@ -82,6 +82,38 @@ const LANGUAGE_MODEL_SYSTEM_PROMPT =
 
 const ANSI_ESCAPE = /\u001b\[[0-?]*[ -\/]*[@-~]/g;
 
+function parseGrokVersionSuffix(id: string): number[] | undefined {
+  const match = /^grok-(\d+(?:\.\d+)*)/i.exec(id.trim());
+  if (!match) {
+    return undefined;
+  }
+  return match[1].split(".").map((part) => Number(part) || 0);
+}
+
+export function compareGrokIds(a: string, b: string): number {
+  const pa = parseGrokVersionSuffix(a);
+  const pb = parseGrokVersionSuffix(b);
+  if (pa && pb) {
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i += 1) {
+      const da = pa[i] ?? 0;
+      const db = pb[i] ?? 0;
+      if (da !== db) {
+        return da - db;
+      }
+    }
+    // Same numeric prefix (e.g. grok-4.6 vs grok-4.6-mini): sort lexicographically
+    return a.localeCompare(b);
+  }
+  if (pa && !pb) {
+    return 1;
+  }
+  if (!pa && pb) {
+    return -1;
+  }
+  return a.localeCompare(b);
+}
+
 export interface GrokModelInfo {
   id: string;
   name: string;
@@ -426,25 +458,37 @@ export function readCachedModels(): GrokModelInfo[] {
       });
     }
     if (models.length > 0) {
+      // Auto-detect latest: sort newest Grok version first so the model
+      // picker prefers the current flagship (grok-4.6, then future grok-4.7 …).
+      // Falls back to id-desc lexical if parsing fails.
+      models.sort((a, b) => compareGrokIds(b.id, a.id));
       return models;
     }
   } catch {
     // fall through
   }
 
-  const fallbackId =
+  // This fallback is only used when ~/.grok/models_cache.json cannot be read.
+  // Normal operation is fully automatic: readCachedModels() parses whatever
+  // the Grok CLI currently advertises (grok-4.6, grok-4.7, …) directly from
+  // the cache, sorted newest-first, so new releases require no code change.
+  // The reasoning levels below include xhigh because grok-4.6 introduced it.
+  const rawFallback =
     vscode.workspace.getConfiguration("grokChat").get<string>("defaultModel") ??
-    "grok-4.5";
+    "";
+  // Strip obvious placeholders; fall through to the current latest.
+  const fallbackId = /^grok-/.test(rawFallback.trim()) ? rawFallback.trim() : "grok-4.6";
+  const fallbackBase = fallbackId.replace(/^grok-/, "Grok ");
   return [
     {
       id: fallbackId,
-      name: "Grok 4.5",
+      name: fallbackBase,
       description: "Grok via CLI subscription",
       contextWindow: 500_000,
       maxOutputTokens: 16_384,
       autoCompactThresholdPercent: 80,
       supportsReasoningEffort: true,
-      reasoningEfforts: ["low", "medium", "high"],
+      reasoningEfforts: ["low", "medium", "high", "xhigh"],
       defaultReasoningEffort: "high",
     },
   ];

@@ -107,7 +107,7 @@ export function activate(context: vscode.ExtensionContext): void {
         const choices = [
           {
             label: "Auto (model default)",
-            description: "Recommended; currently Grok 4.5 defaults to high",
+            description: "Recommended; currently Grok 4.6 and 4.5 default to high (xhigh available on 4.6)",
             value: "auto",
           },
           ...supported.map((effort) => ({

@@ -96,8 +96,8 @@ npm run package:vsix
 ### Ask mode
 
 1. Open **Chat**
-2. Model dropdown → **Grok (subscription)** → pick a model (e.g. Grok 4.5)
-3. Optionally set **Thinking Effort**
+2. Model dropdown → **Grok (subscription)** → pick the newest model (e.g. Grok 4.6, auto-detected)
+3. Optionally set **Thinking Effort** (Low/Medium/High/XHigh — discovered automatically from the Grok catalog)
 4. Ask a question; responses stream from the CLI
 
 ### Agent mode
@@ -123,7 +123,7 @@ npm run package:vsix
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `grokChat.cliPath` | *(auto)* | Explicit path to `grok` / `grok.exe` (user-authorized override) |
-| `grokChat.defaultModel` | `grok-4.5` | Fallback model id if the cache is empty |
+| `grokChat.defaultModel` | `grok-4.6` | Fallback model id if the cache is empty (normally auto-detected) |
 | `grokChat.reasoningEffort` | `auto` | Compatibility fallback; native model control wins when present |
 | `grokChat.maxTurns` | `0` | Optional Ask-mode CLI turn cap; `0` = unlimited (CLI native) |
 | `grokChat.agentDecisionMaxTurns` | `0` | Optional cap for one Agent decision; `0` = unlimited |
