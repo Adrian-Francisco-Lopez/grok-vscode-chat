@@ -148,7 +148,7 @@
     "color": "#0B1220",
     "theme": "dark"
   },
-  "icon": "assets/icon.png",
+  "icon": "assets/icon.webp",
   "pricing": "Free",
   "extensionKind": [
     "ui"
